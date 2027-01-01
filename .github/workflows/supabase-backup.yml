@@ -46,7 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: supabase/setup-cli@v1
         with:
@@ -63,7 +63,7 @@ jobs:
           test -s dump/data.sql
 
       - name: Check out backup repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ secrets.BACKUP_REPO }}
           token: ${{ secrets.BACKUP_REPO_TOKEN }}
