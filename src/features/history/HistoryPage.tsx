@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { addDays, format } from 'date-fns'
 import { ChevronDown, ChevronRight } from 'lucide-react'
-import { useAuth } from '@/auth/AuthProvider'
 import { Badge, Button, Card, Dialog, EmptyState, ErrorNote, Field, Input, PageHeader, Select, Spinner, Textarea } from '@/components/ui'
 import { useDevices, useInspectionTypes, useInvalidateAll, useMaintenance, useNames, useRounds, type RoundWithResults } from '@/lib/queries'
 import { todayISO } from '@/lib/schedule'
@@ -11,7 +10,6 @@ import { CATEGORY_LABEL, MAINTENANCE_LABEL, OUTCOME_LABEL } from '@/lib/types'
 import { fmtDate, fmtDateTime } from '@/lib/utils'
 
 export function HistoryPage() {
-  const { isAdmin } = useAuth()
   const [from, setFrom] = useState(format(addDays(new Date(), -90), 'yyyy-MM-dd'))
   const [to, setTo] = useState(todayISO())
   const [typeId, setTypeId] = useState('')
@@ -104,7 +102,7 @@ export function HistoryPage() {
                         })}
                       </ul>
                       <p className="mt-2 text-xs text-slate-400">Logged {fmtDateTime(r.created_at)}</p>
-                      {isAdmin && !r.voided && (
+                      {!r.voided && (
                         <div className="mt-2 flex gap-2">
                           <Button size="sm" variant="outline" onClick={() => setEditing({ round: r, mode: 'amend' })}>Amend notes/date</Button>
                           <Button size="sm" variant="danger" onClick={() => setEditing({ round: r, mode: 'void' })}>Void entry</Button>
@@ -123,7 +121,7 @@ export function HistoryPage() {
   )
 }
 
-/** Admins correct entries by amending (with reason) or voiding. Nothing is ever deleted. */
+/** Entries are corrected by amending (with reason) or voiding. Nothing is ever deleted. */
 function AmendDialog({ round, mode, onClose }: { round: RoundWithResults; mode: 'void' | 'amend'; onClose: () => void }) {
   const invalidate = useInvalidateAll()
   const [reason, setReason] = useState('')

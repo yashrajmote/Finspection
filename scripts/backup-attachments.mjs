@@ -1,17 +1,18 @@
 // Downloads Storage objects (bucket "attachments") that are not yet listed in the index file.
 // Usage: node scripts/backup-attachments.mjs <index-file> <output-dir>
-// Env: SUPABASE_URL, SUPABASE_SERVICE_KEY
+// Env: SUPABASE_URL, SUPABASE_SECRET_KEY
 import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 const [indexFile, outDir] = process.argv.slice(2)
 const base = process.env.SUPABASE_URL
-const key = process.env.SUPABASE_SERVICE_KEY
+const key = process.env.SUPABASE_SECRET_KEY
 if (!indexFile || !outDir || !base || !key) {
   console.error('Missing arguments or env')
   process.exit(1)
 }
-const headers = { Authorization: `Bearer ${key}`, apikey: key }
+// New sb_secret_ keys go in `apikey` only; old JWT-style service_role keys also need Authorization.
+const headers = { apikey: key, ...(key.startsWith('eyJ') ? { Authorization: `Bearer ${key}` } : {}) }
 const BUCKET = 'attachments'
 const known = new Set(existsSync(indexFile) ? readFileSync(indexFile, 'utf8').split('\n').filter(Boolean) : [])
 

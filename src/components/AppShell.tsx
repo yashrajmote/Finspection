@@ -5,6 +5,8 @@ import {
 } from 'lucide-react'
 import { useAuth } from '@/auth/AuthProvider'
 import { cn } from '@/lib/utils'
+import { isLocalSupabase } from '@/lib/supabase'
+import { Badge } from '@/components/ui'
 import { AssistantDrawer } from '@/features/assistant/AssistantDrawer'
 
 const NAV = [
@@ -14,14 +16,13 @@ const NAV = [
   { to: '/history', label: 'History', icon: History, mobile: true },
   { to: '/year', label: 'Year view', icon: CalendarDays },
   { to: '/reports', label: 'Reports', icon: FileText },
-  { to: '/settings', label: 'Settings', icon: Settings, adminOnly: true },
+  { to: '/settings', label: 'Settings', icon: Settings },
 ] as const
 
 export function AppShell() {
-  const { profile, isAdmin, signOut } = useAuth()
+  const { profile, signOut } = useAuth()
   const [moreOpen, setMoreOpen] = useState(false)
   const location = useLocation()
-  const items = NAV.filter((n) => !('adminOnly' in n && n.adminOnly) || isAdmin)
 
   return (
     <div className="min-h-dvh bg-slate-50 md:flex">
@@ -29,7 +30,7 @@ export function AppShell() {
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-slate-200 bg-white md:flex">
         <Brand />
         <nav className="flex-1 space-y-1 px-3">
-          {items.map((n) => (
+          {NAV.map((n) => (
             <NavLink
               key={n.to}
               to={n.to}
@@ -45,7 +46,7 @@ export function AppShell() {
             </NavLink>
           ))}
         </nav>
-        <UserBox name={profile?.full_name || profile?.email} role={profile?.role} onSignOut={signOut} />
+        <UserBox name={profile?.full_name || profile?.email} email={profile?.email} onSignOut={signOut} />
       </aside>
 
       {/* Header: phone */}
@@ -59,7 +60,7 @@ export function AppShell() {
 
       {/* Bottom tab bar: phone */}
       <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
-        {items.filter((n) => 'mobile' in n && n.mobile).map((n) => (
+        {NAV.filter((n) => 'mobile' in n && n.mobile).map((n) => (
           <NavLink
             key={n.to}
             to={n.to}
@@ -84,12 +85,12 @@ export function AppShell() {
               <span className="font-semibold">More</span>
               <button aria-label="Close" onClick={() => setMoreOpen(false)}><X className="h-5 w-5" /></button>
             </div>
-            {items.filter((n) => !('mobile' in n && n.mobile)).map((n) => (
+            {NAV.filter((n) => !('mobile' in n && n.mobile)).map((n) => (
               <NavLink key={n.to} to={n.to} onClick={() => setMoreOpen(false)} className="flex items-center gap-3 rounded-lg px-2 py-3 text-base hover:bg-slate-50">
                 <n.icon className="h-5 w-5 text-slate-500" /> {n.label}
               </NavLink>
             ))}
-            <UserBox name={profile?.full_name || profile?.email} role={profile?.role} onSignOut={signOut} />
+            <UserBox name={profile?.full_name || profile?.email} email={profile?.email} onSignOut={signOut} />
           </div>
         </div>
       )}
@@ -104,16 +105,17 @@ function Brand({ compact }: { compact?: boolean }) {
     <div className={cn('flex items-center gap-2', compact ? '' : 'px-6 py-5')}>
       <span className="grid h-8 w-8 place-items-center rounded-lg bg-red-600 text-white"><BarChart3 className="h-5 w-5" /></span>
       <span className="text-lg font-bold tracking-tight">Finspection</span>
+      {isLocalSupabase && <Badge tone="amber">Test data</Badge>}
     </div>
   )
 }
 
-function UserBox({ name, role, onSignOut }: { name?: string | null; role?: string; onSignOut: () => void }) {
+function UserBox({ name, email, onSignOut }: { name?: string | null; email?: string; onSignOut: () => void }) {
   return (
     <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 px-4 py-3">
       <div className="min-w-0">
         <p className="truncate text-sm font-medium">{name}</p>
-        <p className="text-xs capitalize text-slate-500">{role}</p>
+        <p className="truncate text-xs text-slate-500">{email}</p>
       </div>
       <button onClick={onSignOut} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Sign out" title="Sign out">
         <LogOut className="h-5 w-5" />

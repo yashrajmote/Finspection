@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Battery, Camera, ChevronLeft, Pencil } from 'lucide-react'
-import { useAuth } from '@/auth/AuthProvider'
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorNote, PageHeader, Spinner } from '@/components/ui'
 import { compressImage } from '@/lib/image'
 import { useDevices, useInspectionTypes, useInvalidateAll, useMaintenance, useNames, useSettings } from '@/lib/queries'
@@ -16,7 +15,6 @@ type ResultWithRound = InspectionResult & { round: InspectionRound }
 
 export function DeviceDetailPage() {
   const { id } = useParams()
-  const { isAdmin } = useAuth()
   const { data: devices, isLoading } = useDevices(true)
   const { data: settings } = useSettings()
   const { data: types } = useInspectionTypes(true)
@@ -88,7 +86,7 @@ export function DeviceDetailPage() {
           {d.category !== 'fire_extinguisher' && (
             <Link to={`/maintenance?device=${d.id}&group=${deviceGroup(d, d.location)}`}><Button variant="outline"><Battery className="h-4 w-4" /> Battery change</Button></Link>
           )}
-          {isAdmin && <Button variant="outline" onClick={() => setEditing(true)}><Pencil className="h-4 w-4" /> Edit</Button>}
+          <Button variant="outline" onClick={() => setEditing(true)}><Pencil className="h-4 w-4" /> Edit</Button>
         </>}
       />
 

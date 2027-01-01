@@ -1,0 +1,36 @@
+# Supabase pauses Free-plan projects that see too little database activity over a week.
+# This reads from the database a few times a day. Supabase does not publish an exact
+# threshold, so if you ever get a "project will be paused" email, just open the dashboard.
+#
+# Repository secrets (Settings → Secrets and variables → Actions):
+#   SUPABASE_URL              https://<project-ref>.supabase.co
+#   SUPABASE_PUBLISHABLE_KEY  sb_publishable_...
+# A red run means the database did not answer; GitHub emails you about it.
+#
+# Keep the repository private: GitHub switches off schedules in public repositories
+# after 60 days without commits.
+name: Keep Supabase awake
+
+on:
+  schedule:
+    - cron: '23 1,9,17 * * *' # three times a day (UTC)
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - name: Read from the database
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "::notice::Secrets are not set yet, so there is nothing to ping."
+            exit 0
+          fi
+          curl -fsS --retry 3 --retry-delay 30 --max-time 60 -X POST "$SUPABASE_URL/rest/v1/rpc/ping" \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" -H "Content-Type: application/json" -d '{}'

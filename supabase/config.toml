@@ -37,12 +37,24 @@ additional_redirect_urls = ["http://localhost:5173"]
 jwt_expiry = 3600
 enable_refresh_token_rotation = true
 enable_signup = true
+minimum_password_length = 8
 
-# Email/password is ON locally only so automated tests can sign in.
-# In the hosted project, disable the Email provider and use Google only.
+# Email + password, confirmed with an emailed code. These settings only apply to the
+# local database; the hosted project is set up in the Supabase dashboard (GO_LIVE.md).
+# Locally, emails are not really sent: read them at http://localhost:55324
 [auth.email]
 enable_signup = true
-enable_confirmations = false
+enable_confirmations = true
+otp_length = 6
+otp_expiry = 3600
+
+[auth.email.template.confirmation]
+subject = "Your Finspection verification code"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Your Finspection password reset code"
+content_path = "./supabase/templates/recovery.html"
 
 # To try Google sign-in locally, set these env vars and flip enabled to true.
 [auth.external.google]

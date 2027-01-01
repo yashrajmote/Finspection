@@ -7,27 +7,27 @@ A web app for phone, iPad and laptop that replaces the paper fire-inspection log
 - **Year view** shows devices × months, like the paper tag.
 - **PDF and CSV reports** include full history and notes.
 - **Assistant drawer**: type "did all the extinguishers today" and it prepares the entries. Nothing is saved until you tap Confirm.
-- **Google sign-in, invite only.** Every table is protected by Postgres Row Level Security.
+- **Invite only.** Email + password confirmed with an emailed code, with optional Google sign-in. Every table is protected by Postgres Row Level Security.
 
 Stack: React + TypeScript + Vite + Tailwind, Supabase (Postgres, Auth, Storage, Edge Functions), OpenAI (assistant only).
 
 ---
 
-## 1. Run it locally
+## Run it locally
 
 Needs Node 22 and Docker Desktop (running).
 
 ```bash
 nvm use                     # picks Node 22 (.nvmrc)
 npm install                 # first time only
-npx supabase start          # local database in Docker; prints the URL and anon key
-cp .env.example .env.local  # first time only: paste the anon key
+npx supabase start          # local database in Docker; prints the URL and publishable key
+cp .env.example .env.local  # first time only: paste the publishable key
 npm run dev                 # http://localhost:5173
 ```
 
-The sign-in screen shows **Sign in as test admin / test inspector** buttons. They exist only in the dev server against a local database, never in a deployed build. Sample devices come from `supabase/seed.sql`. `npx supabase db reset` restores the clean sample data, and `npx supabase stop` shuts the database down.
+Create an account with `test@example.test` (see `supabase/seed.sql`) and read the code at http://localhost:55324. `npx supabase db reset` restores the clean sample data (it erases what you entered locally), and `npx supabase stop` shuts the database down.
 
-Local ports are 553xx (API 55321, Studio http://localhost:55323) so this can run beside other Supabase projects.
+`npm run dev:live` runs the app against your hosted project instead, using `.env.live.local`. Local ports are 553xx (API 55321, Studio http://localhost:55323) so this can run beside other Supabase projects.
 
 Tests:
 
@@ -37,42 +37,14 @@ npm run test:db   # runs all migrations in an in-memory Postgres and checks the 
 npm run build     # type-check + production build
 ```
 
-## 2. Create the hosted project (Supabase Free plan)
+## Go live
 
-1. Create a project at supabase.com (Free plan).
-2. Link and push the database:
-   ```bash
-   npx supabase login
-   npx supabase link --project-ref <your-project-ref>
-   npx supabase db push
-   ```
-3. **Invite yourself as the first admin.** In the SQL editor run:
-   ```sql
-   insert into public.invites (email, role) values ('you@gmail.com', 'admin');
-   ```
-   This is needed **once**. Everyone else, including more admins, is invited from **Settings → Users** inside the app, where you can also change roles or remove access.
-4. **Google sign-in:**
-   - In Google Cloud Console, create an OAuth client (type: Web). Add the authorised redirect URI `https://<project-ref>.supabase.co/auth/v1/callback`.
-   - In Supabase → Authentication → Providers, enable **Google** and paste the client ID and secret. **Disable Email.**
-   - In Authentication → URL Configuration, set the Site URL to your app URL (for example `https://finspection.vercel.app`).
-5. **Assistant** (optional):
-   ```bash
-   npx supabase secrets set OPENAI_API_KEY=sk-... ALLOWED_ORIGINS=https://your-app-url
-   npx supabase secrets set OPENAI_MODEL=gpt-5-mini   # optional
-   npx supabase functions deploy assistant
-   ```
+Step by step in [GO_LIVE.md](GO_LIVE.md): hosted database, code emails, GitHub, website hosting, keep-alive, auto-deploy, assistant and Google sign-in.
 
-## 3. Deploy the website (Vercel or Netlify, free)
-
-Import the repo. Build command `npm run build`, output folder `dist`. Set the environment variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (the anon key is meant to be public; the database rules protect the data). The security headers are already configured in `vercel.json` and `public/_headers`.
-
-On a phone or iPad, open the site and use **Share → Add to Home Screen** to get an app icon.
-
-## 4. Backups (free, automatic)
+## Backups (free, automatic)
 
 `.github/workflows/supabase-backup.yml` runs every night. It:
 
-- pings the project so the Free plan never pauses after 7 idle days
 - dumps the database and, **only if something changed**, encrypts it (AES-256, your passphrase) into a separate private repo
 - copies any new photos or certificates the same way
 
@@ -81,7 +53,7 @@ Setup:
 1. Create a **private** GitHub repo, e.g. `finspection-backups` (empty, with a README).
 2. Create a fine-grained GitHub token with **Contents: Read and write** on that repo only.
 3. Generate a long passphrase and save it in your password manager. **Without it the backups cannot be opened.**
-4. In *this* repo, go to Settings → Secrets and variables → Actions and add: `SUPABASE_DB_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY`, `BACKUP_PASSPHRASE`, `BACKUP_REPO`, `BACKUP_REPO_TOKEN` (details at the top of the workflow file).
+4. In *this* repo, go to Settings → Secrets and variables → Actions and add: `SUPABASE_DB_URL`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `BACKUP_PASSPHRASE`, `BACKUP_REPO`, `BACKUP_REPO_TOKEN` (details at the top of the workflow file).
 5. Actions → *Nightly Supabase backup* → **Run workflow** once to test it.
 
 **Restore** into a new, empty Supabase project:
@@ -94,10 +66,10 @@ Test a restore into the local Supabase once, so you know it works before you nee
 
 ## How records are protected
 
-- Only invited Google accounts can sign in. Removing someone's access takes effect immediately.
-- Inspectors can log inspections and maintenance. Admins also manage devices, inspection types and users.
-- Logged inspections are **never deleted**. Admins can amend them (a reason is required) or void them (also with a reason). Every change is written to an audit log.
-- The OpenAI key lives only in the Edge Function. The assistant prepares entries, and you confirm them, so they are saved under your own login. Device labels and dates are the only data sent to OpenAI.
+- Only invited email addresses can create an account, and access starts only after the emailed code is entered.
+- There is one kind of user. **Everyone invited can do everything**, including inviting and removing people, so only invite people you trust with that. You can't remove your own access.
+- Logged inspections are **never deleted**. They can be amended or voided, with a reason. Who did a test and its pass/fail results can't be rewritten. Every change is written to an audit log.
+- The OpenAI key lives only in the Edge Function. The assistant prepares entries, and you confirm them, so they are saved under your own login. Your messages, device labels, locations, dates and open failed-check titles are sent to OpenAI.
 
 ## Where things live
 

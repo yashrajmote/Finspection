@@ -1,12 +1,15 @@
 import { createClient } from '@supabase/supabase-js'
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
-const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
+export const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined
+export const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined
 
-export const supabaseConfigured = Boolean(url && anonKey)
+export const supabaseConfigured = Boolean(supabaseUrl && supabaseKey)
 
-// The anon key is public by design; every table is protected by Row Level Security.
-export const supabase = createClient(url ?? 'http://localhost:54321', anonKey ?? 'missing-anon-key', {
+/** True when the app is pointed at the database on this computer (sample data). */
+export const isLocalSupabase = /^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(supabaseUrl ?? '')
+
+// The publishable key is public by design; every table is protected by Row Level Security.
+export const supabase = createClient(supabaseUrl ?? 'http://localhost:54321', supabaseKey ?? 'missing-key', {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' },
 })
 

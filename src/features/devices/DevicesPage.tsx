@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ChevronRight, ListPlus, Plus, Search, Upload } from 'lucide-react'
-import { useAuth } from '@/auth/AuthProvider'
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Select, Spinner, Tabs } from '@/components/ui'
 import { useDevices, useLastBatteryChanges, useSettings } from '@/lib/queries'
 import { smokeAlarmExpiry, smokeAlarmExpiryState, todayISO } from '@/lib/schedule'
@@ -15,7 +14,6 @@ const GROUP_CATEGORY: Record<DeviceGroup, DeviceCategory> = {
 }
 
 export function DevicesPage() {
-  const { isAdmin } = useAuth()
   const [params, setParams] = useSearchParams()
   const group = (params.get('group') as DeviceGroup) || 'smoke_common'
   const [showRetired, setShowRetired] = useState(false)
@@ -40,7 +38,7 @@ export function DevicesPage() {
       <PageHeader
         title="Devices"
         subtitle="Every smoke alarm, extinguisher, emergency light and exit sign in the building"
-        actions={isAdmin && <>
+        actions={<>
           <Button onClick={() => setDialog('add')}><Plus className="h-4 w-4" /> Add</Button>
           <Button variant="outline" onClick={() => setDialog('bulk')}><ListPlus className="h-4 w-4" /> Bulk add</Button>
           <Button variant="outline" onClick={() => setDialog('csv')}><Upload className="h-4 w-4" /> Import CSV</Button>
@@ -72,7 +70,7 @@ export function DevicesPage() {
       </div>
 
       {isLoading ? <Spinner /> : list.length === 0 ? (
-        <EmptyState title="No devices here yet">{isAdmin ? 'Use Add, Bulk add or Import CSV to set them up once.' : 'Ask an admin to add devices.'}</EmptyState>
+        <EmptyState title="No devices here yet">Use Add, Bulk add or Import CSV to set them up once.</EmptyState>
       ) : (
         <Card>
           <ul className="divide-y divide-slate-100">

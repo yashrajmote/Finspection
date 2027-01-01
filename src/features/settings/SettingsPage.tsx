@@ -8,7 +8,7 @@ import { todayISO } from '@/lib/schedule'
 import { supabase, unwrap } from '@/lib/supabase'
 import {
   CATEGORY_LABEL, LOCATION_KIND_LABEL,
-  type BuildingSettings, type DeviceCategory, type InspectionType, type Invite, type Location, type LocationKind, type UserRole,
+  type BuildingSettings, type DeviceCategory, type InspectionType, type Invite, type Location, type LocationKind,
 } from '@/lib/types'
 import { downloadBlob, fmtDate } from '@/lib/utils'
 
@@ -18,7 +18,7 @@ export function SettingsPage() {
   const [tab, setTab] = useState<Tab>('building')
   return (
     <>
-      <PageHeader title="Settings" subtitle="Admin only" />
+      <PageHeader title="Settings" />
       <Tabs value={tab} onChange={setTab} items={[
         { key: 'building', label: 'Building & alerts' },
         { key: 'users', label: 'Users' },
@@ -77,13 +77,12 @@ function UsersTab() {
     queryFn: async () => unwrap(await supabase.from('invites').select('*').order('created_at', { ascending: false })) as Invite[],
   })
   const [email, setEmail] = useState('')
-  const [role, setRole] = useState<UserRole>('inspector')
 
   const invite = useMutation({
     mutationFn: async () => {
       const e = email.trim().toLowerCase()
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) throw new Error('Enter a valid email address')
-      return unwrap(await supabase.from('invites').insert({ email: e, role, invited_by: me!.id }))
+      return unwrap(await supabase.from('invites').insert({ email: e, invited_by: me!.id }))
     },
     onSuccess: () => { setEmail(''); refetch() },
   })
@@ -92,23 +91,17 @@ function UsersTab() {
     onSuccess: () => refetch(),
   })
   const updateUser = useMutation({
-    mutationFn: async ({ id, patch }: { id: string; patch: { role?: UserRole; active?: boolean } }) =>
-      unwrap(await supabase.from('profiles').update(patch).eq('id', id)),
+    mutationFn: async ({ id, active }: { id: string; active: boolean }) =>
+      unwrap(await supabase.from('profiles').update({ active }).eq('id', id)),
     onSuccess: invalidate,
   })
 
   return (
     <div className="space-y-4">
       <Card>
-        <CardHeader title="Invite a colleague" subtitle="They sign in with the Google account for this email. Nobody else can get in." />
+        <CardHeader title="Invite a colleague" subtitle="They create an account with this email and confirm it with an emailed code. Everyone you invite can do everything, including inviting others." />
         <div className="flex flex-wrap items-end gap-3 p-4">
           <Field label="Email" className="min-w-60 flex-1"><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@gmail.com" /></Field>
-          <Field label="Role">
-            <Select value={role} onChange={(e) => setRole(e.target.value as UserRole)}>
-              <option value="inspector">Inspector – logs inspections</option>
-              <option value="admin">Admin – also manages devices & users</option>
-            </Select>
-          </Field>
           <Button loading={invite.isPending} onClick={() => invite.mutate()}><Plus className="h-4 w-4" /> Invite</Button>
         </div>
         <div className="px-4 pb-3"><ErrorNote error={invite.error} /></div>
@@ -117,7 +110,6 @@ function UsersTab() {
             {invites.filter((i) => !i.accepted_at).map((i) => (
               <li key={i.email} className="flex items-center gap-3 px-4 py-2 text-sm">
                 <span className="min-w-0 flex-1 break-all">{i.email}</span>
-                <Badge>{i.role}</Badge>
                 <Badge tone="amber">Pending</Badge>
                 <Button variant="ghost" size="icon" aria-label="Remove invite" onClick={() => removeInvite.mutate(i.email)}><Trash2 className="h-4 w-4" /></Button>
               </li>
@@ -135,12 +127,8 @@ function UsersTab() {
                 <p className="font-medium">{p.full_name ?? p.email} {p.id === me?.id && <span className="text-xs text-slate-400">(you)</span>}</p>
                 <p className="text-sm text-slate-500">{p.email}</p>
               </div>
-              <Select className="w-36" value={p.role} disabled={p.id === me?.id} onChange={(e) => updateUser.mutate({ id: p.id, patch: { role: e.target.value as UserRole } })}>
-                <option value="inspector">Inspector</option>
-                <option value="admin">Admin</option>
-              </Select>
               <Button size="sm" variant={p.active ? 'danger' : 'outline'} disabled={p.id === me?.id}
-                onClick={() => updateUser.mutate({ id: p.id, patch: { active: !p.active } })}>
+                onClick={() => updateUser.mutate({ id: p.id, active: !p.active })}>
                 {p.active ? 'Remove access' : 'Restore access'}
               </Button>
             </li>

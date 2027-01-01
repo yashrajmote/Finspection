@@ -1,7 +1,9 @@
--- Local development seed only (run by `supabase db reset`). Never used in production.
--- Invite the test accounts used by the local-only sign-in buttons (src/auth/DevLogin.tsx).
-insert into public.invites (email, role) values ('admin@example.test', 'admin') on conflict do nothing;
-insert into public.invites (email, role) values ('inspector@example.test', 'inspector') on conflict do nothing;
+-- SAMPLE DATA for the local database only (loaded by `supabase db reset`).
+-- `supabase db push` does not run this file, so none of it reaches the real project.
+-- Local test account: choose "Create account", use test@example.test with the password
+-- local-test-only (a throwaway that only exists on this computer), then read the code at
+-- http://localhost:55324
+insert into public.invites (email) values ('test@example.test') on conflict do nothing;
 
 insert into public.locations (name, kind, floor, unit_number, sort_order) values
   ('Lobby', 'common_area', '1', null, 1),

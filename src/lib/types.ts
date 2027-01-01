@@ -1,6 +1,5 @@
 // Row types mirroring supabase/migrations. Keep in sync when the schema changes.
 
-export type UserRole = 'admin' | 'inspector'
 export type LocationKind = 'unit' | 'hallway' | 'common_area' | 'stairwell' | 'service_room' | 'other'
 export type DeviceCategory = 'smoke_alarm' | 'fire_extinguisher' | 'emergency_light' | 'exit_sign'
 export type DeviceStatus = 'active' | 'retired'
@@ -26,14 +25,12 @@ export interface Profile {
   id: string
   email: string
   full_name: string | null
-  role: UserRole
   active: boolean
   created_at: string
 }
 
 export interface Invite {
   email: string
-  role: UserRole
   created_at: string
   accepted_at: string | null
 }

@@ -8,7 +8,7 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 
 const OPENAI_URL = 'https://api.openai.com/v1/chat/completions'
-const MODEL = Deno.env.get('OPENAI_MODEL') ?? 'gpt-5-mini'
+const MODEL = Deno.env.get('OPENAI_MODEL') ?? 'gpt-6-luna'
 const MAX_REQUESTS_PER_HOUR = 60
 const MAX_TOOL_STEPS = 5
 
@@ -164,7 +164,9 @@ Deno.serve(async (req) => {
     const auth = req.headers.get('Authorization')
     if (!auth) return json({ error: 'Not signed in' }, 401, headers)
     // Client bound to the caller's JWT → every query is subject to RLS as that user.
-    const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+    // Use the public key the browser sent (works with publishable and legacy anon keys).
+    const apiKey = req.headers.get('apikey') ?? Deno.env.get('SUPABASE_ANON_KEY')!
+    const db = createClient(Deno.env.get('SUPABASE_URL')!, apiKey, {
       global: { headers: { Authorization: auth } },
       auth: { persistSession: false },
     })
@@ -172,8 +174,8 @@ Deno.serve(async (req) => {
     const { data: userData } = await db.auth.getUser()
     const user = userData.user
     if (!user) return json({ error: 'Not signed in' }, 401, headers)
-    const { data: profile } = await db.from('profiles').select('active').eq('id', user.id).maybeSingle()
-    if (!profile?.active) return json({ error: 'No access' }, 403, headers)
+    const { data: allowed } = await db.rpc('is_active_user')
+    if (!allowed) return json({ error: 'No access' }, 403, headers)
 
     // Rate limit
     const since = new Date(Date.now() - 3600_000).toISOString()
@@ -205,7 +207,7 @@ Rules:
 - Anything the user says failed or was not accessible goes in exceptions with a short note.
 - Resolve relative dates ("today", "yesterday", "last Tuesday") to YYYY-MM-DD. Never use a future date.
 - If the request is ambiguous (e.g. which inspection), ask one short question instead of guessing.
-- Keep replies short and plain. You cannot delete or edit past records; tell the user an admin can amend them in History.
+- Keep replies short and plain. You cannot delete or edit past records; tell the user they can amend or void them in History.
 Inspection types (code – name – frequency – applies to):
 ${ctx.types.map((t) => `${t.code} – ${t.name} – every ${t.frequency_months} month(s) – ${t.applies_to.join('/')}${t.location_kinds ? ' in ' + t.location_kinds.join('/') : ''}`).join('\n')}
 Device counts: ${summarizeDevices(ctx.devices)}
@@ -218,7 +220,8 @@ Extinguisher tags: ${cycle ? `on ${cycle.tag_start}, expire ${cycle.tag_expiry},
       const res = await fetch(OPENAI_URL, {
         method: 'POST',
         headers: { Authorization: `Bearer ${Deno.env.get('OPENAI_API_KEY')}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: MODEL, messages, tools, tool_choice: 'auto' }),
+        // Reasoning models only accept tools on this endpoint with reasoning switched off.
+        body: JSON.stringify({ model: MODEL, messages, tools, tool_choice: 'auto', reasoning_effort: 'none' }),
       })
       if (!res.ok) {
         console.error('OpenAI error', res.status, await res.text())

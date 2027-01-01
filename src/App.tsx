@@ -14,8 +14,10 @@ import { ReportsPage } from './features/reports/ReportsPage'
 import { SettingsPage } from './features/settings/SettingsPage'
 
 export function App() {
-  const { session, profile, loading, isAdmin } = useAuth()
+  const { session, profile, loading, finishing } = useAuth()
 
+  // Keep the sign-in screen up until the code is checked and the password saved.
+  if (finishing) return <LoginPage />
   if (loading) return <Spinner label="Signing in…" />
   if (!session || !profile) return <LoginPage />
 
@@ -31,7 +33,7 @@ export function App() {
         <Route path="year" element={<YearGridPage />} />
         <Route path="history" element={<HistoryPage />} />
         <Route path="reports" element={<ReportsPage />} />
-        {isAdmin && <Route path="settings" element={<SettingsPage />} />}
+        <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
