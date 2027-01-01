@@ -1,0 +1,9 @@
+{
+  "name": "Finspection – Fire inspection log",
+  "short_name": "Finspection",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#dc2626",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

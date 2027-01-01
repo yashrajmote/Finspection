@@ -1,0 +1,62 @@
+# Local Supabase config (used by `npx supabase start`).
+# Ports are 553xx instead of the default 543xx so this can run next to other local Supabase projects.
+project_id = "finspection"
+
+[api]
+enabled = true
+port = 55321
+schemas = ["public", "storage", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 55322
+shadow_port = 55320
+major_version = 15
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[studio]
+enabled = true
+port = 55323
+
+[local_smtp]
+enabled = true
+port = 55324
+
+[storage]
+enabled = true
+file_size_limit = "5MiB"
+
+[auth]
+enabled = true
+site_url = "http://localhost:5173"
+additional_redirect_urls = ["http://localhost:5173"]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+enable_signup = true
+
+# Email/password is ON locally only so automated tests can sign in.
+# In the hosted project, disable the Email provider and use Google only.
+[auth.email]
+enable_signup = true
+enable_confirmations = false
+
+# To try Google sign-in locally, set these env vars and flip enabled to true.
+[auth.external.google]
+enabled = false
+client_id = "env(SUPABASE_AUTH_GOOGLE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_GOOGLE_SECRET)"
+skip_nonce_check = false
+
+[edge_runtime]
+enabled = true
+policy = "per_worker"
+
+[functions.assistant]
+verify_jwt = true
+
+[analytics]
+enabled = false

@@ -1,0 +1,104 @@
+# Nightly backup of the Supabase database (and new photos) into a separate PRIVATE repo,
+# encrypted with a passphrase. Also keeps the Free-plan project from pausing.
+#
+# Required repository secrets (Settings → Secrets and variables → Actions):
+#   SUPABASE_DB_URL         Connection string (Project Settings → Database → Connection string → "Session pooler" URI, with password)
+#   SUPABASE_URL            https://<project-ref>.supabase.co
+#   SUPABASE_ANON_KEY       anon public key (for the keep-alive ping)
+#   SUPABASE_SERVICE_KEY    service_role key (ONLY stored here, used to read photos for backup)
+#   BACKUP_PASSPHRASE       long random passphrase; ALSO keep it in your password manager
+#   BACKUP_REPO             e.g. your-github-name/finspection-backups (private repo)
+#   BACKUP_REPO_TOKEN       fine-grained token with Contents: read/write on BACKUP_REPO only
+name: Nightly Supabase backup
+
+on:
+  schedule:
+    - cron: '17 7 * * *' # daily, 07:17 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Keep-alive ping (prevents Free-plan pausing)
+        run: |
+          curl -fsS -o /dev/null "${{ secrets.SUPABASE_URL }}/auth/v1/health" -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}"
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Dump database (roles, schema, data)
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          mkdir -p dump
+          supabase db dump --db-url "$DB_URL" -f dump/roles.sql --role-only
+          supabase db dump --db-url "$DB_URL" -f dump/schema.sql
+          supabase db dump --db-url "$DB_URL" -f dump/data.sql --data-only --use-copy
+          test -s dump/data.sql
+
+      - name: Check out backup repo
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ secrets.BACKUP_REPO }}
+          token: ${{ secrets.BACKUP_REPO_TOKEN }}
+          path: backups
+
+      - name: Encrypt and store database dump if data changed
+        env:
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          # Hash ignoring comment lines so an unchanged database produces the same hash.
+          NEW_HASH=$(cat dump/*.sql | grep -v '^--' | sha256sum | cut -d' ' -f1)
+          OLD_HASH=$(cat backups/latest.sha256 2>/dev/null || echo none)
+          if [ "$NEW_HASH" = "$OLD_HASH" ]; then
+            echo "Database unchanged since last backup."
+            echo "CHANGED=false" >> "$GITHUB_ENV"
+          else
+            STAMP=$(date -u +%Y-%m-%d)
+            mkdir -p backups/db
+            tar -czf - -C dump . | gpg --batch --yes --pinentry-mode loopback --passphrase "$PASSPHRASE" \
+              --symmetric --cipher-algo AES256 -o "backups/db/finspection-db-$STAMP.tar.gz.gpg"
+            echo "$NEW_HASH" > backups/latest.sha256
+            echo "CHANGED=true" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Back up new photos and certificates
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          node scripts/backup-attachments.mjs backups/attachments-index.txt attachments-new
+          if [ -d attachments-new ] && [ -n "$(ls -A attachments-new)" ]; then
+            STAMP=$(date -u +%Y-%m-%dT%H%M)
+            mkdir -p backups/attachments
+            tar -czf - -C attachments-new . | gpg --batch --yes --pinentry-mode loopback --passphrase "$PASSPHRASE" \
+              --symmetric --cipher-algo AES256 -o "backups/attachments/attachments-$STAMP.tar.gz.gpg"
+            echo "CHANGED=true" >> "$GITHUB_ENV"
+          fi
+
+      - name: Commit backup
+        if: env.CHANGED == 'true'
+        working-directory: backups
+        run: |
+          git config user.name "finspection-backup-bot"
+          git config user.email "backup-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "Backup $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push
